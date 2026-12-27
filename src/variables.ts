@@ -1,6 +1,7 @@
 import type { CompanionVariableDefinitions } from '@companion-module/base'
 import type FarragoInstance from './main.js'
 import { getTileVariablePrefix } from './state.js'
+import { getSetName, getTilesByPosition, getTilesByUuid } from './tiles.js'
 
 // Tile and set variables depend on what is loaded in Farrago
 export type VariablesSchema = {
@@ -15,22 +16,23 @@ export function getVariables(self: FarragoInstance): {
 	const values: VariablesSchema = {}
 
 	//Tile Variables
-	self.tiles.forEach((tile) => {
-		if (tile.label) {
-			const variableName = getTileVariablePrefix(tile.id)
-			definitions[`${variableName}_name`] = { name: `Tile ${variableName} - Name` }
-			definitions[`${variableName}_icon`] = { name: `Tile ${variableName} - Icon` }
-			definitions[`${variableName}_volume`] = { name: `Tile ${variableName} - Volume` }
-			definitions[`${variableName}_duration`] = { name: `Tile ${variableName} - Duration` }
-			definitions[`${variableName}_remainingTime`] = { name: `Tile ${variableName} - Remaining Time` }
+	for (const tile of [...getTilesByPosition(self), ...getTilesByUuid(self)]) {
+		const prefix = getTileVariablePrefix(tile.id)
+		// The name makes a uuid recognisable, while positions keep their name as the tile there changes
+		const name = tile.kind === 'uuid' ? `Tile ${tile.label} (${getSetName(self, tile)})` : `Tile ${prefix}`
 
-			values[`${variableName}_name`] = tile.label
-			values[`${variableName}_icon`] = tile.icon
-			values[`${variableName}_volume`] = self.volumeToPercent(tile.volume)
-			values[`${variableName}_duration`] = self.secondsToMS(tile.duration)
-			values[`${variableName}_remainingTime`] = self.secondsToMS(tile.remainingTime)
-		}
-	})
+		definitions[`${prefix}_name`] = { name: `${name} - Name` }
+		definitions[`${prefix}_icon`] = { name: `${name} - Icon` }
+		definitions[`${prefix}_volume`] = { name: `${name} - Volume` }
+		definitions[`${prefix}_duration`] = { name: `${name} - Duration` }
+		definitions[`${prefix}_remainingTime`] = { name: `${name} - Remaining Time` }
+
+		values[`${prefix}_name`] = tile.label
+		values[`${prefix}_icon`] = tile.icon
+		values[`${prefix}_volume`] = self.volumeToPercent(tile.volume)
+		values[`${prefix}_duration`] = self.secondsToMS(tile.duration)
+		values[`${prefix}_remainingTime`] = self.secondsToMS(tile.remainingTime)
+	}
 
 	//Set Variables
 	self.sets.forEach((set) => {
@@ -38,6 +40,12 @@ export function getVariables(self: FarragoInstance): {
 			const variableId = `set_${set.id}_name`
 			definitions[variableId] = { name: `Set ${set.id} - Name` }
 			values[variableId] = set.label
+
+			if (set.uuid) {
+				const uuidVariableId = `set_${set.uuid}_name`
+				definitions[uuidVariableId] = { name: `Set ${set.label} - Name` }
+				values[uuidVariableId] = set.label
+			}
 		}
 	})
 

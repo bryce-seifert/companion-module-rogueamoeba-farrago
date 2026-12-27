@@ -1,8 +1,16 @@
-import type { DropdownChoice } from '@companion-module/base'
+/**
+ * Farrago reports every tile separately by its position and uuid, without saying which belong together.
+ * Each report is complete, so they are tracked as separate tiles. It also reports them by name, but that is
+ * ignored as tiles sharing a name are mixed together.
+ */
+export type TileKind = 'position' | 'uuid'
 
 export interface Tile {
-	/** OSC address prefix of the tile, eg `/set/0/tile/0/0` */
+	/** OSC address prefix of the tile, eg `/set/0/tile/0/0` or `/tile/<uuid>` */
 	id: string
+	kind: TileKind
+	/** Position of the set containing the tile */
+	setId?: number
 	label?: string
 	play?: boolean
 	mute?: boolean
@@ -17,8 +25,10 @@ export interface Tile {
 }
 
 export interface TileSet {
+	/** Position in the list of sets */
 	id: number
-	label: string
+	uuid?: string
+	label?: string
 	/** Consecutive status refreshes this was missing from */
 	missed: number
 }
@@ -32,15 +42,11 @@ export interface FarragoStatus {
 	volume?: number
 }
 
-export function getTileChoices(tiles: Tile[]): { choices: DropdownChoice<string>[]; default: string } {
-	const choices = tiles.flatMap(({ id, label }) => (label ? [{ id, label }] : []))
-	return { choices, default: choices.length > 0 ? tiles[0].id : '' }
-}
-
-export function getSetChoices(sets: TileSet[]): DropdownChoice<number>[] {
-	return sets.filter(({ label }) => label).map(({ id, label }) => ({ id, label }))
-}
-
 export function getTileVariablePrefix(tileId: string): string {
 	return tileId.replaceAll('/', '_').slice(1)
+}
+
+/** Farrago replaces the spaces of names in addresses */
+export function toAddressName(name: string): string {
+	return name.trim().replaceAll(' ', '_')
 }

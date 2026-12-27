@@ -14,4 +14,14 @@ Controls the soundboard app [Farrago](https://rogueamoeba.com/farrago/) from Rog
 - Take note of the OSC Input IP address, input port, and outgoing port. By default, these values
 - In the configuration page for the Farrago module in Companion, enter the settings to match the Farrago OSC section
 
+**Choosing a tile or set**
+
+Tile actions and feedbacks can find their tile in three ways:
+
+- `Tile` controls one specific tile, wherever it is in Farrago
+- `Position` controls whichever tile is at that position in the set
+- `Name` controls every tile with that name, and can use variables. `Tile Playing` is active if any of them is playing
+
+Set actions and feedbacks can find their set by `Set`, `Position` or `Name` in the same way. Use a name which only one set has.
+
 ![Farrago](images/farrago-ui.png?raw=true 'Farrago')

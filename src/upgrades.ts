@@ -40,4 +40,51 @@ function addMuteTileMode(
 	return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 }
 
-export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [convertPortsToNumbers, addMuteTileMode]
+/** Tiles could only be chosen by their position, which was stored in the tile option */
+function moveTileToPosition(
+	_context: CompanionUpgradeContext<ModuleConfig>,
+	props: CompanionStaticUpgradeProps<ModuleConfig, undefined>,
+): CompanionStaticUpgradeResult<ModuleConfig, undefined> {
+	const updatedActions = props.actions.filter(
+		(action) => ['playTile', 'backTile', 'muteTile', 'tileVolume'].includes(action.actionId) && !action.options.tileBy,
+	)
+	const updatedFeedbacks = props.feedbacks.filter(
+		(feedback) => ['tilePlaying', 'tileColor'].includes(feedback.feedbackId) && !feedback.options.tileBy,
+	)
+
+	for (const { options } of [...updatedActions, ...updatedFeedbacks]) {
+		options.tileBy = { isExpression: false, value: 'position' }
+		options.position = options.tile
+		delete options.tile
+	}
+
+	return { updatedConfig: null, updatedActions, updatedFeedbacks }
+}
+
+/** Sets could only be chosen by their position, which was stored in the set option */
+function moveSetToPosition(
+	_context: CompanionUpgradeContext<ModuleConfig>,
+	props: CompanionStaticUpgradeProps<ModuleConfig, undefined>,
+): CompanionStaticUpgradeResult<ModuleConfig, undefined> {
+	const updatedActions = props.actions.filter(
+		(action) => ['setPosition', 'playSet'].includes(action.actionId) && !action.options.setBy,
+	)
+	const updatedFeedbacks = props.feedbacks.filter(
+		(feedback) => feedback.feedbackId === 'setSelected' && !feedback.options.setBy,
+	)
+
+	for (const { options } of [...updatedActions, ...updatedFeedbacks]) {
+		options.setBy = { isExpression: false, value: 'position' }
+		options.position = options.set
+		delete options.set
+	}
+
+	return { updatedConfig: null, updatedActions, updatedFeedbacks }
+}
+
+export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [
+	convertPortsToNumbers,
+	addMuteTileMode,
+	moveTileToPosition,
+	moveSetToPosition,
+]

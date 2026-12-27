@@ -11,12 +11,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Action and feedback options can now use expressions
 - Tile Volume action, to set, increase or decrease the volume of a tile
 - Variables for the volume of each tile
+- Tile actions and feedbacks can find a tile by its UUID, position or name. By UUID, a button should keep controlling the same tile when it is moved or renamed. Existing buttons keep using the position
+- Select Set, Play Set and Set Selected can find a set by its UUID, position or name in the same way
+- Variables for each tile and set by its UUID, alongside the ones by position
 - Mute Tile is now Mute / Unmute Tile, and can also unmute or toggle. Existing buttons keep muting
 
 ### Changed
 
 - Requires Companion 5.1 or later
 - The input and output ports are now number fields. Existing connections are converted automatically
+- Tile and set presets now find their tile or set by its UUID instead of its position
 - Rewritten in TypeScript, using version 2.2 of the Companion module API
 
 ### Fixed

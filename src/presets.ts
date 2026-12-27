@@ -1,7 +1,9 @@
 import { combineRgb, type CompanionPresetDefinitions, type CompanionPresetSection } from '@companion-module/base'
 import type FarragoInstance from './main.js'
 import type { ModuleSchema } from './main.js'
+import { getSetTarget } from './sets.js'
 import { getTileVariablePrefix } from './state.js'
+import { getSetName, getTilesByPosition, getTilesByUuid, getTileTarget } from './tiles.js'
 
 const ColorWhite = combineRgb(255, 255, 255)
 const ColorBlack = combineRgb(0, 0, 0)
@@ -427,49 +429,49 @@ export function getPresets(self: FarragoInstance): {
 
 	//Tile Presets
 	const tileSections = new Map<string, string[]>()
-	self.tiles.forEach((tile) => {
-		if (tile.label) {
-			const id = tile.id
-			const variableName = getTileVariablePrefix(id)
-			const setId = Number(id.split('/')[2])
-			const setName = self.sets.find((set) => set.id === setId)?.label ?? 'Unknown Set'
+	const tilesByUuid = getTilesByUuid(self)
+	// Fall back to positions, in case a version of Farrago does not report uuids
+	const presetTiles = tilesByUuid.length > 0 ? tilesByUuid : getTilesByPosition(self)
+	presetTiles.forEach((tile) => {
+		const id = tile.id
+		const variableName = getTileVariablePrefix(id)
+		const setName = getSetName(self, tile)
 
-			tileSections.set(setName, [...(tileSections.get(setName) ?? []), id])
+		tileSections.set(setName, [...(tileSections.get(setName) ?? []), id])
 
-			presets[id] = {
-				type: 'simple',
-				name: id,
-				style: {
-					text: `$(farrago:${variableName}_icon)\\n$(farrago:${variableName}_name)`,
-					size: '14',
-					color: ColorWhite,
-					bgcolor: ColorBlack,
-				},
-				steps: [
-					{
-						down: [
-							{
-								actionId: 'playTile',
-								options: { tile: id },
-							},
-						],
-						up: [],
-					},
-				],
-				feedbacks: [
-					{
-						feedbackId: 'tileColor',
-						options: { tile: id },
-					},
-					{
-						feedbackId: 'tilePlaying',
-						options: { tile: id },
-						style: {
-							bgcolor: ColorRed,
+		presets[id] = {
+			type: 'simple',
+			name: tile.label ?? id,
+			style: {
+				text: `$(farrago:${variableName}_icon)\\n$(farrago:${variableName}_name)`,
+				size: '14',
+				color: ColorWhite,
+				bgcolor: ColorBlack,
+			},
+			steps: [
+				{
+					down: [
+						{
+							actionId: 'playTile',
+							options: getTileTarget(tile),
 						},
+					],
+					up: [],
+				},
+			],
+			feedbacks: [
+				{
+					feedbackId: 'tileColor',
+					options: getTileTarget(tile),
+				},
+				{
+					feedbackId: 'tilePlaying',
+					options: getTileTarget(tile),
+					style: {
+						bgcolor: ColorRed,
 					},
-				],
-			}
+				},
+			],
 		}
 	})
 	for (const [setName, definitions] of tileSections) {
@@ -480,12 +482,12 @@ export function getPresets(self: FarragoInstance): {
 	const setPresetIds: string[] = []
 	self.sets.forEach((set) => {
 		if (set.label) {
-			const presetId = `set_${set.id}`
+			const presetId = `set_${set.uuid ?? set.id}`
 			setPresetIds.push(presetId)
 
 			presets[presetId] = {
 				type: 'simple',
-				name: presetId,
+				name: set.label,
 				style: {
 					text: `$(farrago:${presetId}_name)`,
 					size: '14',
@@ -497,7 +499,7 @@ export function getPresets(self: FarragoInstance): {
 						down: [
 							{
 								actionId: 'setPosition',
-								options: { set: set.id },
+								options: getSetTarget(set),
 							},
 						],
 						up: [],
@@ -506,7 +508,7 @@ export function getPresets(self: FarragoInstance): {
 				feedbacks: [
 					{
 						feedbackId: 'setSelected',
-						options: { set: set.id },
+						options: getSetTarget(set),
 						style: {
 							bgcolor: ColorGreen,
 						},

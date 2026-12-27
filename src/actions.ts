@@ -1,17 +1,18 @@
-import type { CompanionActionDefinitions, CompanionInputFieldDropdown } from '@companion-module/base'
+import type { CompanionActionDefinitions } from '@companion-module/base'
 import type FarragoInstance from './main.js'
-import { getSetChoices, getTileChoices } from './state.js'
+import { getSetAddress, getSetOptions, type SetTarget } from './sets.js'
+import { getTargetTiles, getTileAddress, getTileOptions, type TileTarget } from './tiles.js'
 
 type NoOptions = { options: Record<string, never> }
-type TileOptions = { options: { tile: string } }
-type SetOptions = { options: { set: number | string } }
+type TileOptions = { options: TileTarget }
+type SetOptions = { options: SetTarget }
 
 export type ActionsSchema = {
 	playTile: TileOptions
 	backTile: TileOptions
-	muteTile: { options: { tile: string; mode: 'toggle' | 'mute' | 'unmute' } }
+	muteTile: { options: TileTarget & { mode: 'toggle' | 'mute' | 'unmute' } }
 	tileVolume: {
-		options: { tile: string; mode: 'set' | 'increase' | 'decrease'; volume: number; step: number }
+		options: TileTarget & { mode: 'set' | 'increase' | 'decrease'; volume: number; step: number }
 	}
 	playPauseAll: NoOptions
 	stopAll: NoOptions
@@ -25,7 +26,7 @@ export type ActionsSchema = {
 	fadeAll: NoOptions
 	toggleAB: NoOptions
 	playSelected: NoOptions
-	selectTile: TileOptions
+	selectTile: { options: { tile: string } }
 	setPosition: SetOptions
 	playSet: SetOptions
 	listReset: NoOptions
@@ -36,46 +37,48 @@ export type ActionsSchema = {
 }
 
 export function getActions(self: FarragoInstance): CompanionActionDefinitions<ActionsSchema> {
-	const tileChoices = getTileChoices(self.tiles)
+	const tileOptions = getTileOptions(self)
 
-	// Tiles and sets are discovered at runtime, so saved values must still work before Farrago has reported them
-	const tileOption: CompanionInputFieldDropdown<'tile', string> = {
-		id: 'tile',
-		type: 'dropdown',
-		label: 'Tile',
-		default: tileChoices.default,
-		choices: tileChoices.choices,
-		allowInvalidValues: true,
+	const sendTileCommand = (target: TileTarget, command: string, value: number) => {
+		const address = getTileAddress(target)
+		if (address) {
+			self.sendCommand(`${address}/${command}`, value)
+		} else {
+			self.log('warn', 'No tile is chosen in the action')
+		}
 	}
-	const setOption: CompanionInputFieldDropdown<'set', number> = {
-		id: 'set',
-		type: 'dropdown',
-		label: 'Set',
-		choices: getSetChoices(self.sets),
-		default: 0,
-		allowInvalidValues: true,
+
+	const setOptions = getSetOptions(self)
+
+	const sendSetCommand = (target: SetTarget, command: string, value: number) => {
+		const address = getSetAddress(target)
+		if (address) {
+			self.sendCommand(`${address}/${command}`, value)
+		} else {
+			self.log('warn', 'No set is chosen in the action')
+		}
 	}
 
 	return {
 		//Tile Actions
 		playTile: {
 			name: 'Play / Stop Tile',
-			options: [tileOption],
+			options: tileOptions,
 			callback: (action) => {
-				self.sendCommand(`${action.options.tile}/play`, 1)
+				sendTileCommand(action.options, 'play', 1)
 			},
 		},
 		backTile: {
 			name: 'Back Tile',
-			options: [tileOption],
+			options: tileOptions,
 			callback: (action) => {
-				self.sendCommand(`${action.options.tile}/back`, 1)
+				sendTileCommand(action.options, 'back', 1)
 			},
 		},
 		muteTile: {
 			name: 'Mute / Unmute Tile',
 			options: [
-				tileOption,
+				...tileOptions,
 				{
 					id: 'mode',
 					type: 'dropdown',
@@ -90,16 +93,17 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 				},
 			],
 			callback: (action) => {
-				const { tile: tileId, mode } = action.options
-				const isMuted = self.tiles.find((tile) => tile.id === tileId)?.mute
+				const { mode } = action.options
+				const tiles = getTargetTiles(self, action.options)
+				const isMuted = tiles.length > 0 && tiles.every((tile) => tile.mute)
 				const mute = mode === 'toggle' ? !isMuted : mode === 'mute'
-				self.sendCommand(`${tileId}/mute`, mute ? 1 : 0)
+				sendTileCommand(action.options, 'mute', mute ? 1 : 0)
 			},
 		},
 		tileVolume: {
 			name: 'Tile Volume',
 			options: [
-				tileOption,
+				...tileOptions,
 				{
 					id: 'mode',
 					type: 'dropdown',
@@ -134,18 +138,24 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 				},
 			],
 			callback: (action) => {
-				const { tile: tileId, mode, volume, step } = action.options
+				const { mode, volume, step } = action.options
+				const address = getTileAddress(action.options)
+				if (!address) {
+					self.log('warn', 'No tile is chosen in the action')
+					return
+				}
 				if (mode === 'set') {
-					self.setTileVolume(tileId, volume / 100)
+					self.setTileVolume(address, volume / 100)
 					return
 				}
 
-				const current = self.tiles.find((tile) => tile.id === tileId)?.volume
-				if (current === undefined) {
-					self.log('warn', `Tile Volume: the current volume of ${tileId} is not known yet`)
-					return
+				const tiles = getTargetTiles(self, action.options).filter((tile) => tile.volume !== undefined)
+				if (tiles.length === 0) {
+					self.log('warn', `Tile Volume: the current volume of ${address} is not known yet`)
 				}
-				self.setTileVolume(tileId, current + (mode === 'increase' ? step : -step) / 100)
+				for (const { id, volume: current = 0 } of tiles) {
+					self.setTileVolume(id, current + (mode === 'increase' ? step : -step) / 100)
+				}
 			},
 		},
 		//Transport Actions
@@ -258,18 +268,16 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 		},
 		setPosition: {
 			name: 'Select Set',
-			options: [setOption],
+			options: setOptions,
 			callback: (action) => {
-				const set = action.options.set
-				self.sendCommand(`/set/${set}/select`, 1)
+				sendSetCommand(action.options, 'select', 1)
 			},
 		},
 		playSet: {
 			name: 'Play Set',
-			options: [setOption],
+			options: setOptions,
 			callback: (action) => {
-				const set = action.options.set
-				self.sendCommand(`/set/${set}/tile/0/0/play`, 1)
+				sendSetCommand(action.options, 'tile/0/0/play', 1)
 			},
 		},
 		listReset: {

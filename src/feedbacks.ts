@@ -1,14 +1,15 @@
-import { combineRgb, type CompanionFeedbackDefinitions, type CompanionInputFieldDropdown } from '@companion-module/base'
+import { combineRgb, type CompanionFeedbackDefinitions } from '@companion-module/base'
 import type FarragoInstance from './main.js'
-import { getSetChoices, getTileChoices } from './state.js'
+import { getSetOptions, isTargetSet, type SetTarget } from './sets.js'
+import { getTargetTiles, getTileOptions, type TileTarget } from './tiles.js'
 
 type NoOptions = Record<string, never>
 
 export type FeedbacksSchema = {
-	tilePlaying: { type: 'boolean'; options: { tile: string } }
-	tileColor: { type: 'advanced'; options: { tile: string } }
+	tilePlaying: { type: 'boolean'; options: TileTarget }
+	tileColor: { type: 'advanced'; options: TileTarget }
 	playing: { type: 'boolean'; options: NoOptions }
-	setSelected: { type: 'boolean'; options: { set: number | string } }
+	setSelected: { type: 'boolean'; options: SetTarget }
 	mute: { type: 'boolean'; options: NoOptions }
 	volumeAB: { type: 'boolean'; options: { char: number } }
 }
@@ -31,17 +32,7 @@ const FarragoColors: Record<number, number> = {
 }
 
 export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinitions<FeedbacksSchema> {
-	const tileChoices = getTileChoices(self.tiles)
-
-	// Tiles and sets are discovered at runtime, so saved values must still work before Farrago has reported them
-	const tileOption: CompanionInputFieldDropdown<'tile', string> = {
-		id: 'tile',
-		type: 'dropdown',
-		label: 'Tile',
-		default: tileChoices.default,
-		choices: tileChoices.choices,
-		allowInvalidValues: true,
-	}
+	const tileOptions = getTileOptions(self)
 
 	return {
 		tilePlaying: {
@@ -51,19 +42,19 @@ export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinition
 			defaultStyle: {
 				bgcolor: ColorGreen,
 			},
-			options: [tileOption],
+			options: tileOptions,
 			callback: (feedback) => {
-				return !!self.tiles.find((tile) => tile.id === feedback.options.tile)?.play
+				return getTargetTiles(self, feedback.options).some((tile) => tile.play)
 			},
 		},
 		tileColor: {
 			type: 'advanced',
 			name: 'Tile Color',
 			description: 'Change the background color to match the tile color',
-			options: [tileOption],
+			options: tileOptions,
 			affectedProperties: ['bgcolor', 'color'],
 			callback: (feedback) => {
-				const tile = self.tiles.find((tile) => tile.id === feedback.options.tile)
+				const tile = getTargetTiles(self, feedback.options).at(0)
 				if (!tile) return {}
 
 				return {
@@ -81,7 +72,7 @@ export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinition
 			},
 			options: [],
 			callback: () => {
-				return self.tiles.some(({ play }) => play === true)
+				return [...self.tiles.values()].some(({ play }) => play === true)
 			},
 		},
 		setSelected: {
@@ -91,19 +82,10 @@ export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinition
 			defaultStyle: {
 				bgcolor: ColorGreen,
 			},
-			options: [
-				{
-					id: 'set',
-					type: 'dropdown',
-					label: 'Set',
-					default: 0,
-					choices: getSetChoices(self.sets),
-					allowInvalidValues: true,
-				},
-			],
+			options: getSetOptions(self),
 			callback: (feedback) => {
-				// Values which aren't in the choices arrive as strings
-				return Number(feedback.options.set) === self.status.selectedSet
+				const selected = self.sets.find((set) => set.id === self.status.selectedSet)
+				return !!selected && isTargetSet(selected, feedback.options)
 			},
 		},
 		mute: {
