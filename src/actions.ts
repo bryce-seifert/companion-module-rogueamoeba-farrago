@@ -9,7 +9,10 @@ type SetOptions = { options: { set: number | string } }
 export type ActionsSchema = {
 	playTile: TileOptions
 	backTile: TileOptions
-	muteTile: TileOptions
+	muteTile: { options: { tile: string; mode: 'toggle' | 'mute' | 'unmute' } }
+	tileVolume: {
+		options: { tile: string; mode: 'set' | 'increase' | 'decrease'; volume: number; step: number }
+	}
 	playPauseAll: NoOptions
 	stopAll: NoOptions
 	previous: NoOptions
@@ -70,10 +73,79 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 			},
 		},
 		muteTile: {
-			name: 'Mute Tile',
-			options: [tileOption],
+			name: 'Mute / Unmute Tile',
+			options: [
+				tileOption,
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Mode',
+					default: 'toggle',
+					choices: [
+						{ id: 'toggle', label: 'Toggle' },
+						{ id: 'mute', label: 'Mute' },
+						{ id: 'unmute', label: 'Unmute' },
+					],
+					disableAutoExpression: true,
+				},
+			],
 			callback: (action) => {
-				self.sendCommand(`${action.options.tile}/mute`, 1)
+				const { tile: tileId, mode } = action.options
+				const isMuted = self.tiles.find((tile) => tile.id === tileId)?.mute
+				const mute = mode === 'toggle' ? !isMuted : mode === 'mute'
+				self.sendCommand(`${tileId}/mute`, mute ? 1 : 0)
+			},
+		},
+		tileVolume: {
+			name: 'Tile Volume',
+			options: [
+				tileOption,
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Mode',
+					default: 'set',
+					choices: [
+						{ id: 'set', label: 'Set' },
+						{ id: 'increase', label: 'Increase' },
+						{ id: 'decrease', label: 'Decrease' },
+					],
+					disableAutoExpression: true,
+				},
+				{
+					id: 'volume',
+					type: 'number',
+					label: 'Volume (%)',
+					default: 100,
+					min: 0,
+					max: 100,
+					clampValues: true,
+					isVisibleExpression: `$(options:mode) == 'set'`,
+				},
+				{
+					id: 'step',
+					type: 'number',
+					label: 'Change by (%)',
+					default: 5,
+					min: 0,
+					max: 100,
+					clampValues: true,
+					isVisibleExpression: `$(options:mode) != 'set'`,
+				},
+			],
+			callback: (action) => {
+				const { tile: tileId, mode, volume, step } = action.options
+				if (mode === 'set') {
+					self.setTileVolume(tileId, volume / 100)
+					return
+				}
+
+				const current = self.tiles.find((tile) => tile.id === tileId)?.volume
+				if (current === undefined) {
+					self.log('warn', `Tile Volume: the current volume of ${tileId} is not known yet`)
+					return
+				}
+				self.setTileVolume(tileId, current + (mode === 'increase' ? step : -step) / 100)
 			},
 		},
 		//Transport Actions
@@ -162,6 +234,10 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 			options: [],
 			callback: () => {
 				const selected = self.status.selected
+				if (!selected) {
+					self.log('warn', 'Play Selected: no tile is selected in Farrago')
+					return
+				}
 				self.sendCommand(`/set/selected/tile/${selected}/play`, 1)
 			},
 		},
@@ -185,7 +261,7 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 			options: [setOption],
 			callback: (action) => {
 				const set = action.options.set
-				self.sendCommand(`/set/${set}/`, 1)
+				self.sendCommand(`/set/${set}/select`, 1)
 			},
 		},
 		playSet: {

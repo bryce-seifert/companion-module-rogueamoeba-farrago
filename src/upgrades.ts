@@ -27,4 +27,17 @@ function convertPortsToNumbers(
 	}
 }
 
-export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [convertPortsToNumbers]
+/** The muteTile action could only mute, before it gained a mode */
+function addMuteTileMode(
+	_context: CompanionUpgradeContext<ModuleConfig>,
+	props: CompanionStaticUpgradeProps<ModuleConfig, undefined>,
+): CompanionStaticUpgradeResult<ModuleConfig, undefined> {
+	const updatedActions = props.actions.filter((action) => action.actionId === 'muteTile' && !action.options.mode)
+	for (const action of updatedActions) {
+		action.options.mode = { isExpression: false, value: 'mute' }
+	}
+
+	return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+}
+
+export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [convertPortsToNumbers, addMuteTileMode]

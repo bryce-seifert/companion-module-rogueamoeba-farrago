@@ -46,7 +46,7 @@ export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinition
 	return {
 		tilePlaying: {
 			type: 'boolean',
-			name: 'Title Playing',
+			name: 'Tile Playing',
 			description: 'Change style if the selected tile is playing',
 			defaultStyle: {
 				bgcolor: ColorGreen,
@@ -58,7 +58,7 @@ export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinition
 		},
 		tileColor: {
 			type: 'advanced',
-			name: 'Title Color',
+			name: 'Tile Color',
 			description: 'Change the background color to match the tile color',
 			options: [tileOption],
 			affectedProperties: ['bgcolor', 'color'],

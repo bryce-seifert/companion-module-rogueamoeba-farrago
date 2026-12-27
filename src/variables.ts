@@ -7,24 +7,28 @@ export type VariablesSchema = {
 	[variableId: string]: string | undefined
 }
 
-export function getVariables(self: FarragoInstance): CompanionVariableDefinitions<VariablesSchema> {
-	const variables: CompanionVariableDefinitions<VariablesSchema> = {}
+export function getVariables(self: FarragoInstance): {
+	definitions: CompanionVariableDefinitions<VariablesSchema>
+	values: VariablesSchema
+} {
+	const definitions: CompanionVariableDefinitions<VariablesSchema> = {}
+	const values: VariablesSchema = {}
 
-	//Title Variables
+	//Tile Variables
 	self.tiles.forEach((tile) => {
 		if (tile.label) {
 			const variableName = getTileVariablePrefix(tile.id)
-			variables[`${variableName}_name`] = { name: `Tile ${variableName} - Name` }
-			variables[`${variableName}_icon`] = { name: `Tile ${variableName} - Icon` }
-			variables[`${variableName}_duration`] = { name: `Tile ${variableName} - Duration` }
-			variables[`${variableName}_remainingTime`] = { name: `Tile ${variableName} - Remaining Time` }
+			definitions[`${variableName}_name`] = { name: `Tile ${variableName} - Name` }
+			definitions[`${variableName}_icon`] = { name: `Tile ${variableName} - Icon` }
+			definitions[`${variableName}_volume`] = { name: `Tile ${variableName} - Volume` }
+			definitions[`${variableName}_duration`] = { name: `Tile ${variableName} - Duration` }
+			definitions[`${variableName}_remainingTime`] = { name: `Tile ${variableName} - Remaining Time` }
 
-			self.setVariableValues({
-				[`${variableName}_name`]: tile.label,
-				[`${variableName}_icon`]: tile.icon,
-				[`${variableName}_duration`]: self.secondsToMS(tile.duration),
-				[`${variableName}_remainingTime`]: self.secondsToMS(tile.remainingTime),
-			})
+			values[`${variableName}_name`] = tile.label
+			values[`${variableName}_icon`] = tile.icon
+			values[`${variableName}_volume`] = self.volumeToPercent(tile.volume)
+			values[`${variableName}_duration`] = self.secondsToMS(tile.duration)
+			values[`${variableName}_remainingTime`] = self.secondsToMS(tile.remainingTime)
 		}
 	})
 
@@ -32,14 +36,14 @@ export function getVariables(self: FarragoInstance): CompanionVariableDefinition
 	self.sets.forEach((set) => {
 		if (set.label) {
 			const variableId = `set_${set.id}_name`
-			variables[variableId] = { name: `Set ${set.id} - Name` }
-			self.setVariableValues({ [variableId]: set.label })
+			definitions[variableId] = { name: `Set ${set.id} - Name` }
+			values[variableId] = set.label
 		}
 	})
 
 	//Master Variables
-	variables['volume'] = { name: `Master Volume` }
-	variables['mute'] = { name: `Master Mute` }
+	definitions['volume'] = { name: `Master Volume` }
+	definitions['mute'] = { name: `Master Mute` }
 
-	return variables
+	return { definitions, values }
 }

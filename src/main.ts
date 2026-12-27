@@ -18,16 +18,28 @@ export type ModuleSchema = {
 
 export { UpgradeScripts }
 
+const CHECK_INTERVAL = 5_000
+// Every refresh makes Farrago resend its entire state, so only do it occasionally and while it is quiet
+const REFRESH_INTERVAL = 60_000
+// UDP can lose messages, so don't treat something as removed after a single refresh
+const MAX_MISSED_REFRESHES = 2
+// Part of every reply to /ping. Other messages can be caused by another controller, while Farrago is ignoring this one
+const STATUS_REPLY_ADDRESS = '/list/crossfadeDuration'
+
 export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 	config!: ModuleConfig // Set in init()
 	listener: UDPPort | undefined
 	tiles: Tile[] = []
 	sets: TileSet[] = []
 	status: FarragoStatus = {}
+	private checkTimer: NodeJS.Timeout | undefined
+	private connected = false
+	private lastPing = 0
+	private lastMessage = 0
+	private lastReply = 0
 
 	async init(config: ModuleConfig): Promise<void> {
 		this.config = config
-		this.updateStatus(InstanceStatus.Connecting)
 
 		this.initOSC()
 
@@ -38,6 +50,7 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	async destroy(): Promise<void> {
+		clearInterval(this.checkTimer)
 		if (this.listener) {
 			this.listener.close()
 		}
@@ -55,7 +68,9 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	initVariables(): void {
-		this.setVariableDefinitions(getVariables(this))
+		const { definitions, values } = getVariables(this)
+		this.setVariableDefinitions(definitions)
+		this.setVariableValues(values)
 	}
 
 	initFeedbacks(): void {
@@ -72,13 +87,36 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	sendCommand(command: string, value?: number): void {
-		this.oscSend(this.config.host, this.config.port, command, value === undefined ? [] : [{ type: 'i', value }])
+		const args = value === undefined ? [] : [{ type: Number.isInteger(value) ? ('i' as const) : ('f' as const), value }]
+		this.oscSend(this.config.host, this.config.port, command, args)
+	}
+
+	setTileVolume(tileId: string, volume: number): void {
+		const tile = this.tiles.find((tile) => tile.id === tileId)
+
+		// Farrago accepts any value, even negative or 1000%, so limit it here. Tiles already above 100% may stay there
+		const max = Math.max(tile?.volume ?? 1, 1)
+		const value = Math.min(Math.max(volume, 0), max)
+		this.oscSend(this.config.host, this.config.port, `${tileId}/volume`, [{ type: 'f', value }])
+
+		// Don't wait for Farrago to report the change, so that quick repeated adjustments add up
+		if (tile) this.updateTileVolume(tile, value)
+	}
+
+	updateTileVolume(tile: Tile, volume: number): void {
+		if (tile.volume !== volume) {
+			tile.volume = volume
+			this.setVariableValues({ [`${getTileVariablePrefix(tile.id)}_volume`]: this.volumeToPercent(volume) })
+		}
 	}
 
 	initOSC(): void {
 		this.tiles = []
 		this.sets = []
 		this.status = {}
+		this.connected = false
+		clearInterval(this.checkTimer)
+		this.updateStatus(InstanceStatus.Connecting)
 		if (this.listener) {
 			this.listener.close()
 		}
@@ -92,8 +130,8 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 
 		this.listener.open()
 		this.listener.on('ready', () => {
-			this.updateStatus(InstanceStatus.Ok)
-			this.sendCommand('/ping')
+			this.requestStatus()
+			this.checkTimer = setInterval(() => this.checkConnection(), CHECK_INTERVAL)
 		})
 		this.listener.on('error', (err) => {
 			if (err.code == 'EADDRINUSE') {
@@ -109,7 +147,51 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 		})
 	}
 
+	requestStatus(): void {
+		this.lastPing = Date.now()
+		this.sendCommand('/ping')
+	}
+
+	checkConnection(): void {
+		const now = Date.now()
+
+		if (this.connected) {
+			if (now - this.lastPing < REFRESH_INTERVAL || now - this.lastMessage < CHECK_INTERVAL) return
+
+			if (this.lastReply < this.lastPing) {
+				this.connected = false
+				this.updateStatus(InstanceStatus.ConnectionFailure, 'No response from Farrago')
+			} else {
+				this.removeMissing()
+			}
+		}
+
+		this.requestStatus()
+	}
+
+	/** Forget tiles and sets which Farrago has stopped reporting */
+	removeMissing(): void {
+		const isPresent = (item: Tile | TileSet) => item.missed < MAX_MISSED_REFRESHES
+		for (const item of [...this.tiles, ...this.sets]) item.missed++
+
+		if (![...this.tiles, ...this.sets].every(isPresent)) {
+			this.tiles = this.tiles.filter(isPresent)
+			this.sets = this.sets.filter(isPresent)
+			this.updateCompanionInternals()
+			this.checkFeedbacks('tilePlaying', 'tileColor', 'playing')
+		}
+	}
+
 	processMessage(message: OSCMessage): void {
+		this.lastMessage = Date.now()
+		if (message.address === STATUS_REPLY_ADDRESS) {
+			this.lastReply = this.lastMessage
+			if (!this.connected) {
+				this.connected = true
+				this.updateStatus(InstanceStatus.Ok)
+			}
+		}
+
 		const value = message.args[0]?.value
 		const address = message.address
 
@@ -120,17 +202,25 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 
 		if (tileMatch) {
 			this.processTileMessage(tileMatch[1], tileMatch[2], value)
-		} else if (selectedTileMatch && value) {
-			this.status.selected = selectedTileMatch[1]
+		} else if (selectedTileMatch) {
+			if (value) {
+				this.status.selected = selectedTileMatch[1]
+			} else if (this.status.selected === selectedTileMatch[1]) {
+				this.status.selected = undefined
+			}
 		} else if (setTitleMatch && value) {
 			const setPosition = parseInt(setTitleMatch[1])
 			const label = value as string
 			const set = this.sets.find((set) => set.id === setPosition)
 
 			if (set) {
-				set.label = label
+				set.missed = 0
+				if (set.label !== label) {
+					set.label = label
+					this.updateCompanionInternals()
+				}
 			} else {
-				this.sets.push({ id: setPosition, label })
+				this.sets.push({ id: setPosition, label, missed: 0 })
 				this.updateCompanionInternals()
 			}
 		} else if (setSelectMatch) {
@@ -161,12 +251,13 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 
 	processTileMessage(id: string, prop: string, value: OSCMessage['args'][number]['value'] | undefined): void {
 		const variableName = getTileVariablePrefix(id)
-		const tile = this.tiles.find((tile) => tile.id === id)
+		let tile = this.tiles.find((tile) => tile.id === id)
 
 		if (!tile) {
-			this.tiles.push({ id, [prop]: value })
-			return
+			tile = { id, missed: 0 }
+			this.tiles.push(tile)
 		}
+		tile.missed = 0
 
 		switch (prop) {
 			case 'title':
@@ -181,6 +272,12 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 					tile.play = value as boolean
 					this.checkFeedbacks('tilePlaying', 'playing')
 				}
+				break
+			case 'mute':
+				tile.mute = value as boolean
+				break
+			case 'volume':
+				this.updateTileVolume(tile, value as number)
 				break
 			case 'color':
 				if (tile.color !== value) {
@@ -227,8 +324,14 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 		this.initVariables()
 	}
 
+	volumeToPercent(volume: number | undefined): string {
+		return volume === undefined ? '' : `${Math.round(volume * 100)}%`
+	}
+
 	secondsToMS(s: number | undefined): string {
-		const time = Math.round(Number(s))
+		if (s === undefined) return ''
+
+		const time = Math.round(s)
 		const minutes = Math.floor(time / 60)
 		const seconds = time - minutes * 60
 		return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`

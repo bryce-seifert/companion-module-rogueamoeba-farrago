@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Action and feedback options can now use expressions
+- Tile Volume action, to set, increase or decrease the volume of a tile
+- Variables for the volume of each tile
+- Mute Tile is now Mute / Unmute Tile, and can also unmute or toggle. Existing buttons keep muting
 
 ### Changed
 
@@ -19,6 +22,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - The module's link for reporting bugs
+- Custom Command can now send decimal values, instead of cutting them down to whole numbers
+- Tile names, icons and times could stay blank after connecting
+- Renaming a set in Farrago now updates its variable and dropdown entries
+- Tiles and sets removed from Farrago are now removed from the module after a few minutes
+- Play Selected no longer sends an invalid command when no tile is selected
+- Select Set now changes the selected set. Farrago ignored the address it used before
+- The connection status now shows whether Farrago is responding, and the module connects when Farrago is started later
+- The Tile Playing and Tile Color feedbacks were named "Title"
 
 ## [1.4.0] - 2025-02-16
 

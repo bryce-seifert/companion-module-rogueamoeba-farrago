@@ -5,15 +5,22 @@ export interface Tile {
 	id: string
 	label?: string
 	play?: boolean
+	mute?: boolean
+	/** 1 is 100%, but Farrago allows more */
+	volume?: number
 	color?: number
 	icon?: string
 	duration?: number
 	remainingTime?: number
+	/** Consecutive status refreshes this was missing from */
+	missed: number
 }
 
 export interface TileSet {
 	id: number
 	label: string
+	/** Consecutive status refreshes this was missing from */
+	missed: number
 }
 
 export interface FarragoStatus {
