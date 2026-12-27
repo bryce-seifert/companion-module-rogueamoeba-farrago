@@ -14,6 +14,10 @@ export interface Tile {
 	label?: string
 	play?: boolean
 	mute?: boolean
+	solo?: boolean
+	loop?: boolean
+	/** Whether the tile is fading out, after which it stops */
+	fadeOut?: boolean
 	/** 1 is 100%, but Farrago allows more */
 	volume?: number
 	color?: number
@@ -29,6 +33,7 @@ export interface TileSet {
 	id: number
 	uuid?: string
 	label?: string
+	playbackMode?: number
 	/** Consecutive status refreshes this was missing from */
 	missed: number
 }

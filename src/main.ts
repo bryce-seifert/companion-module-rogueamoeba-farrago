@@ -28,6 +28,8 @@ const STATUS_REPLY_ADDRESS = '/list/crossfadeDuration'
 // Discovering tiles causes many changes at once, and applying them redefines everything
 const UPDATE_DELAY = 100
 
+const TILE_FEEDBACKS = ['tilePlaying', 'tileMuted', 'tileSolo', 'tileLoop', 'tileFading', 'tileColor'] as const
+
 const UUID_REGEX = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i
 
 export default class FarragoInstance extends InstanceBase<ModuleSchema> {
@@ -191,7 +193,7 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 			this.tiles = new Map([...this.tiles].filter(([, tile]) => isPresent(tile)))
 			this.sets = this.sets.filter(isPresent)
 			this.scheduleUpdate()
-			this.checkFeedbacks('tilePlaying', 'tileColor', 'playing')
+			this.checkFeedbacks(...TILE_FEEDBACKS, 'playing')
 		}
 	}
 
@@ -214,6 +216,7 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 		const selectedTileMatch = address.match(/\/set\/selected\/tile\/(\d+\/\d+)\/select+$/)
 		const setTitleMatch = address.match(/\/set\/(\d+)\/title+$/)
 		const setPositionMatch = address.match(/^\/set\/([^/]+)\/position$/)
+		const setPlaybackModeMatch = address.match(/^\/set\/(\d+)\/playbackMode$/)
 		const setSelectMatch = address.match(/\/set\/(\d+)\/select+$/)
 
 		if (positionMatch) {
@@ -253,10 +256,16 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 				set.uuid = uuid
 				this.scheduleUpdate()
 			}
+		} else if (setPlaybackModeMatch) {
+			const set = this.getOrAddSet(parseInt(setPlaybackModeMatch[1]))
+			if (set.playbackMode !== value) {
+				set.playbackMode = value as number
+				this.checkFeedbacks('playbackMode')
+			}
 		} else if (setSelectMatch) {
 			if (value) {
 				this.status.selectedSet = parseInt(setSelectMatch[1])
-				this.checkFeedbacks('setSelected')
+				this.checkFeedbacks('setSelected', 'playbackMode')
 			}
 		} else if (address.includes('/master/')) {
 			const prop = address.replaceAll('/master/', '')
@@ -316,7 +325,28 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 				}
 				break
 			case 'mute':
-				tile.mute = value as boolean
+				if (tile.mute !== value) {
+					tile.mute = value as boolean
+					this.checkFeedbacks('tileMuted')
+				}
+				break
+			case 'solo':
+				if (tile.solo !== value) {
+					tile.solo = value as boolean
+					this.checkFeedbacks('tileSolo')
+				}
+				break
+			case 'loop':
+				if (tile.loop !== value) {
+					tile.loop = value as boolean
+					this.checkFeedbacks('tileLoop')
+				}
+				break
+			case 'fadeOut':
+				if (tile.fadeOut !== value) {
+					tile.fadeOut = value as boolean
+					this.checkFeedbacks('tileFading')
+				}
 				break
 			case 'volume':
 				this.updateTileVolume(tile, value as number)
@@ -371,7 +401,7 @@ export default class FarragoInstance extends InstanceBase<ModuleSchema> {
 		this.initVariables()
 
 		// These depend on the names and positions of tiles and sets
-		this.checkFeedbacks('tilePlaying', 'tileColor', 'setSelected')
+		this.checkFeedbacks(...TILE_FEEDBACKS, 'setSelected', 'playbackMode')
 	}
 
 	volumeToPercent(volume: number | undefined): string {

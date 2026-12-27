@@ -1,4 +1,11 @@
-import { combineRgb, type CompanionPresetDefinitions, type CompanionPresetSection } from '@companion-module/base'
+import {
+	combineRgb,
+	type CompanionPresetDefinitions,
+	type CompanionPresetGroup,
+	type CompanionPresetSection,
+	type SomePresetActionEntry,
+	type SomePresetSimpleFeedbackEntry,
+} from '@companion-module/base'
 import type FarragoInstance from './main.js'
 import type { ModuleSchema } from './main.js'
 import { getSetTarget } from './sets.js'
@@ -380,6 +387,29 @@ export function getPresets(self: FarragoInstance): {
 			],
 			feedbacks: [],
 		},
+		setMasterVolume: {
+			type: 'simple',
+			name: 'Set Master Volume',
+			style: {
+				text: 'Volume\\n$(local:volume)%',
+				size: '14',
+				color: ColorWhite,
+				bgcolor: ColorBlack,
+			},
+			steps: [
+				{
+					down: [
+						{
+							actionId: 'masterVolume',
+							options: { volume: { isExpression: true, value: '$(local:volume)' } },
+						},
+					],
+					up: [],
+				},
+			],
+			feedbacks: [],
+			localVariables: [{ variableType: 'simple', variableName: 'volume', startupValue: 100 }],
+		},
 		bringForward: {
 			type: 'simple',
 			name: 'Bring App Forward',
@@ -423,6 +453,20 @@ export function getPresets(self: FarragoInstance): {
 				'toggleMute',
 				'masterVolume',
 				'bringForward',
+			],
+		},
+		{
+			id: 'master_volume',
+			name: 'Set Master Volume',
+			definitions: [
+				{
+					id: 'master_volume',
+					type: 'template',
+					name: 'Set Master Volume',
+					presetId: 'setMasterVolume',
+					templateVariableName: 'volume',
+					templateValues: [0, 25, 50, 75, 100].map((value) => ({ name: `Set Master Volume to ${value}%`, value })),
+				},
 			],
 		},
 	]
@@ -476,6 +520,74 @@ export function getPresets(self: FarragoInstance): {
 	})
 	for (const [setName, definitions] of tileSections) {
 		structure.push({ id: `tiles_${setName}`, name: `Tiles - ${setName}`, definitions })
+	}
+
+	//Tile Control Presets, which are templates as each control has a button for every tile
+	if (tilesByUuid.length > 0) {
+		const tileOptions = {
+			tileBy: 'tile' as const,
+			tile: { isExpression: true as const, value: '$(local:tile)' },
+			position: '',
+			name: '',
+		}
+		const tileControls: {
+			id: string
+			name: string
+			text: string
+			action: SomePresetActionEntry<ModuleSchema>
+			feedback: SomePresetSimpleFeedbackEntry<ModuleSchema>
+		}[] = [
+			{
+				id: 'soloTile',
+				name: 'Solo',
+				text: 'Solo',
+				action: { actionId: 'soloTile', options: { ...tileOptions, mode: 'toggle' } },
+				feedback: { feedbackId: 'tileSolo', options: tileOptions, style: { bgcolor: ColorGreen } },
+			},
+			{
+				id: 'loopTile',
+				name: 'Loop',
+				text: '🔁 Loop',
+				action: { actionId: 'loopTile', options: { ...tileOptions, mode: 'toggle' } },
+				feedback: { feedbackId: 'tileLoop', options: tileOptions, style: { bgcolor: ColorGreen } },
+			},
+			{
+				id: 'fadeOutTile',
+				name: 'Fade Out',
+				text: 'Fade Out',
+				action: { actionId: 'fadeOutTile', options: tileOptions },
+				feedback: { feedbackId: 'tileFading', options: tileOptions, style: { bgcolor: ColorRed } },
+			},
+		]
+
+		const tilesBySet = Map.groupBy(tilesByUuid, (tile) => getSetName(self, tile))
+		for (const { id, name, text, action, feedback } of tileControls) {
+			presets[id] = {
+				type: 'simple',
+				name: `${name} Tile`,
+				style: {
+					text: `${text}\\n$(farrago:tile_$(local:tile)_name)`,
+					size: '14',
+					color: ColorWhite,
+					bgcolor: ColorBlack,
+				},
+				steps: [{ down: [action], up: [] }],
+				feedbacks: [feedback],
+				localVariables: [{ variableType: 'simple', variableName: 'tile', startupValue: '' }],
+			}
+			structure.push({
+				id: `tile_${id}`,
+				name: `${name} Tiles`,
+				definitions: [...tilesBySet].map(([setName, tiles]): CompanionPresetGroup<ModuleSchema> => ({
+					id: `${id}_${setName}`,
+					type: 'template',
+					name: setName,
+					presetId: id,
+					templateVariableName: 'tile',
+					templateValues: tiles.map((tile) => ({ name: `${name} ${tile.label}`, value: getTileTarget(tile).tile })),
+				})),
+			})
+		}
 	}
 
 	//Set Presets

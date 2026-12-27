@@ -3,7 +3,7 @@ import type FarragoInstance from './main.js'
 import { toAddressName, type TileSet } from './state.js'
 
 export type SetTarget = {
-	setBy: 'set' | 'position' | 'name'
+	setBy: 'selected' | 'set' | 'position' | 'name'
 	/** Uuid of the set */
 	set: string
 	/** Values which aren't in the choices arrive as strings */
@@ -11,9 +11,16 @@ export type SetTarget = {
 	name: string
 }
 
+export const PLAYBACK_MODE_CHOICES = [
+	{ id: 0, label: 'Queued' },
+	{ id: 1, label: 'Continuous' },
+]
+
 /** Get the OSC address of the set chosen in the options, or undefined if none is */
 export function getSetAddress(target: SetTarget): string | undefined {
 	switch (target.setBy) {
+		case 'selected':
+			return '/set/selected'
 		case 'set':
 			return target.set ? `/set/${target.set.toUpperCase()}` : undefined
 		case 'position':
@@ -23,15 +30,20 @@ export function getSetAddress(target: SetTarget): string | undefined {
 	}
 }
 
-export function isTargetSet(set: TileSet, target: SetTarget): boolean {
-	switch (target.setBy) {
-		case 'set':
-			return !!set.uuid && set.uuid === target.set.toUpperCase()
-		case 'position':
-			return target.position !== '' && set.id === Number(target.position)
-		case 'name':
-			return !!set.label && toAddressName(set.label) === toAddressName(target.name)
-	}
+/** Get the known sets which the options control */
+export function getTargetSets(self: FarragoInstance, target: SetTarget): TileSet[] {
+	return self.sets.filter((set) => {
+		switch (target.setBy) {
+			case 'selected':
+				return set.id === self.status.selectedSet
+			case 'set':
+				return !!set.uuid && set.uuid === target.set.toUpperCase()
+			case 'position':
+				return target.position !== '' && set.id === Number(target.position)
+			case 'name':
+				return !!set.label && toAddressName(set.label) === toAddressName(target.name)
+		}
+	})
 }
 
 /** Get the options which target a set, by its position if Farrago has not reported its uuid */
@@ -43,6 +55,8 @@ export function getSetTarget(set: TileSet): SetTarget {
 
 export function getSetOptions(
 	self: FarragoInstance,
+	/** Whether the selected set can be chosen, which is then the default */
+	includeSelected: boolean,
 ): (
 	| CompanionInputFieldDropdown<'setBy' | 'set', string>
 	| CompanionInputFieldDropdown<'position', number>
@@ -57,8 +71,9 @@ export function getSetOptions(
 			id: 'setBy',
 			type: 'dropdown',
 			label: 'Find set by',
-			default: 'set',
+			default: includeSelected ? 'selected' : 'set',
 			choices: [
+				...(includeSelected ? [{ id: 'selected', label: 'Selected set' }] : []),
 				{ id: 'set', label: 'Set' },
 				{ id: 'position', label: 'Position' },
 				{ id: 'name', label: 'Name' },

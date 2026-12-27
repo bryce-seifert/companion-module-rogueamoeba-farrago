@@ -82,9 +82,32 @@ function moveSetToPosition(
 	return { updatedConfig: null, updatedActions, updatedFeedbacks }
 }
 
+/** These could only use the selected set */
+function addSelectedSetTarget(
+	_context: CompanionUpgradeContext<ModuleConfig>,
+	props: CompanionStaticUpgradeProps<ModuleConfig, undefined>,
+): CompanionStaticUpgradeResult<ModuleConfig, undefined> {
+	const updatedActions = props.actions.filter(({ actionId, options }) =>
+		actionId === 'selectTile' ? !options.tileBy : ['playbackMode', 'setLayout'].includes(actionId) && !options.setBy,
+	)
+
+	for (const { actionId, options } of updatedActions) {
+		if (actionId === 'selectTile') {
+			options.tileBy = { isExpression: false, value: 'selectedSet' }
+			options.selectedSetPosition = options.tile
+			delete options.tile
+		} else {
+			options.setBy = { isExpression: false, value: 'selected' }
+		}
+	}
+
+	return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+}
+
 export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [
 	convertPortsToNumbers,
 	addMuteTileMode,
 	moveTileToPosition,
 	moveSetToPosition,
+	addSelectedSetTarget,
 ]

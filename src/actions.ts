@@ -1,7 +1,14 @@
-import type { CompanionActionDefinitions } from '@companion-module/base'
+import type { CompanionActionDefinitions, CompanionInputFieldDropdown } from '@companion-module/base'
 import type FarragoInstance from './main.js'
-import { getSetAddress, getSetOptions, type SetTarget } from './sets.js'
-import { getTargetTiles, getTileAddress, getTileOptions, type TileTarget } from './tiles.js'
+import { getSetAddress, getSetOptions, PLAYBACK_MODE_CHOICES, type SetTarget } from './sets.js'
+import {
+	getSelectTileOptions,
+	getTargetTiles,
+	getTileAddress,
+	getTileOptions,
+	type SelectTileTarget,
+	type TileTarget,
+} from './tiles.js'
 
 type NoOptions = { options: Record<string, never> }
 type TileOptions = { options: TileTarget }
@@ -11,6 +18,9 @@ export type ActionsSchema = {
 	playTile: TileOptions
 	backTile: TileOptions
 	muteTile: { options: TileTarget & { mode: 'toggle' | 'mute' | 'unmute' } }
+	soloTile: { options: TileTarget & { mode: 'toggle' | 'on' | 'off' } }
+	loopTile: { options: TileTarget & { mode: 'toggle' | 'on' | 'off' } }
+	fadeOutTile: TileOptions
 	tileVolume: {
 		options: TileTarget & { mode: 'set' | 'increase' | 'decrease'; volume: number; step: number }
 	}
@@ -18,6 +28,7 @@ export type ActionsSchema = {
 	stopAll: NoOptions
 	previous: NoOptions
 	next: NoOptions
+	masterVolume: { options: { volume: number } }
 	volumeUp: NoOptions
 	volumeDown: NoOptions
 	mute: NoOptions
@@ -26,14 +37,35 @@ export type ActionsSchema = {
 	fadeAll: NoOptions
 	toggleAB: NoOptions
 	playSelected: NoOptions
-	selectTile: { options: { tile: string } }
+	selectTile: { options: SelectTileTarget }
 	setPosition: SetOptions
 	playSet: SetOptions
+	resetSet: SetOptions
 	listReset: NoOptions
-	playbackMode: { options: { mode: number } }
-	setLayout: { options: { layout: number } }
+	playbackMode: { options: SetTarget & { mode: number } }
+	setLayout: { options: SetTarget & { layout: number } }
 	bringForward: NoOptions
 	customCommand: { options: { command: string; value: string } }
+}
+
+function getModeOption<On extends string, Off extends string>(
+	on: On,
+	onLabel: string,
+	off: Off,
+	offLabel: string,
+): CompanionInputFieldDropdown<'mode', 'toggle' | On | Off> {
+	return {
+		id: 'mode',
+		type: 'dropdown',
+		label: 'Mode',
+		default: 'toggle',
+		choices: [
+			{ id: 'toggle', label: 'Toggle' },
+			{ id: on, label: onLabel },
+			{ id: off, label: offLabel },
+		],
+		disableAutoExpression: true,
+	}
 }
 
 export function getActions(self: FarragoInstance): CompanionActionDefinitions<ActionsSchema> {
@@ -48,7 +80,15 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 		}
 	}
 
-	const setOptions = getSetOptions(self)
+	/** Set a state of the tile, or toggle it if the value is undefined */
+	const setTileState = (target: TileTarget, state: 'mute' | 'solo' | 'loop', value: boolean | undefined) => {
+		const tiles = getTargetTiles(self, target)
+		const isOn = tiles.length > 0 && tiles.every((tile) => tile[state])
+		sendTileCommand(target, state, (value ?? !isOn) ? 1 : 0)
+	}
+
+	const setOptions = getSetOptions(self, false)
+	const setOptionsWithSelected = getSetOptions(self, true)
 
 	const sendSetCommand = (target: SetTarget, command: string, value: number) => {
 		const address = getSetAddress(target)
@@ -77,27 +117,41 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 		},
 		muteTile: {
 			name: 'Mute / Unmute Tile',
-			options: [
-				...tileOptions,
-				{
-					id: 'mode',
-					type: 'dropdown',
-					label: 'Mode',
-					default: 'toggle',
-					choices: [
-						{ id: 'toggle', label: 'Toggle' },
-						{ id: 'mute', label: 'Mute' },
-						{ id: 'unmute', label: 'Unmute' },
-					],
-					disableAutoExpression: true,
-				},
-			],
+			options: [...tileOptions, getModeOption('mute', 'Mute', 'unmute', 'Unmute')],
 			callback: (action) => {
 				const { mode } = action.options
+				setTileState(action.options, 'mute', mode === 'toggle' ? undefined : mode === 'mute')
+			},
+		},
+		soloTile: {
+			name: 'Solo Tile',
+			options: [...tileOptions, getModeOption('on', 'On', 'off', 'Off')],
+			callback: (action) => {
+				const { mode } = action.options
+				setTileState(action.options, 'solo', mode === 'toggle' ? undefined : mode === 'on')
+			},
+		},
+		loopTile: {
+			name: 'Loop Tile',
+			options: [...tileOptions, getModeOption('on', 'On', 'off', 'Off')],
+			callback: (action) => {
+				const { mode } = action.options
+				setTileState(action.options, 'loop', mode === 'toggle' ? undefined : mode === 'on')
+			},
+		},
+		fadeOutTile: {
+			name: 'Fade Out Tile',
+			description: 'Fade out the tile and then stop it, if it is playing',
+			options: tileOptions,
+			callback: (action) => {
 				const tiles = getTargetTiles(self, action.options)
-				const isMuted = tiles.length > 0 && tiles.every((tile) => tile.mute)
-				const mute = mode === 'toggle' ? !isMuted : mode === 'mute'
-				sendTileCommand(action.options, 'mute', mute ? 1 : 0)
+				if (tiles.length === 0) {
+					sendTileCommand(action.options, 'fadeOut', 1)
+				}
+				// Farrago leaves a stopped tile marked as fading out
+				for (const tile of tiles.filter((tile) => tile.play)) {
+					self.sendCommand(`${tile.id}/fadeOut`, 1)
+				}
 			},
 		},
 		tileVolume: {
@@ -188,6 +242,23 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 			},
 		},
 		//Master Actions
+		masterVolume: {
+			name: 'Set Master Volume',
+			options: [
+				{
+					id: 'volume',
+					type: 'number',
+					label: 'Volume (%)',
+					default: 100,
+					min: 0,
+					max: 100,
+					clampValues: true,
+				},
+			],
+			callback: (action) => {
+				self.sendCommand(`/master/volume`, action.options.volume / 100)
+			},
+		},
 		volumeUp: {
 			name: 'Master Volume Up',
 			options: [],
@@ -252,18 +323,16 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 			},
 		},
 		selectTile: {
-			name: 'Select Tile in Current Set',
-			options: [
-				{
-					id: 'tile',
-					type: 'textinput',
-					label: 'Tile Position',
-					default: '0/0',
-				},
-			],
+			name: 'Select Tile',
+			description: 'Add the tile to the selected tiles of its set. This does not change which set is selected',
+			options: getSelectTileOptions(self),
 			callback: (action) => {
-				const tile = action.options.tile
-				self.sendCommand(`/set/selected/tile/${tile}/select`, 1)
+				const { tileBy, selectedSetPosition, ...target } = action.options
+				if (tileBy === 'selectedSet') {
+					self.sendCommand(`/set/selected/tile/${selectedSetPosition}/select`, 1)
+				} else {
+					sendTileCommand({ ...target, tileBy }, 'select', 1)
+				}
 			},
 		},
 		setPosition: {
@@ -280,6 +349,14 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 				sendSetCommand(action.options, 'tile/0/0/play', 1)
 			},
 		},
+		resetSet: {
+			name: 'Reset Set',
+			description: 'Stop every tile in the set, and select its first tile',
+			options: setOptions,
+			callback: (action) => {
+				sendSetCommand(action.options, 'reset', 1)
+			},
+		},
 		listReset: {
 			name: 'Reset List',
 			options: [],
@@ -289,26 +366,25 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 		},
 		playbackMode: {
 			name: 'List Playback Mode',
+			description: 'Farrago only allows this for sets which use the list layout',
 			options: [
+				...setOptionsWithSelected,
 				{
 					id: 'mode',
 					type: 'dropdown',
 					label: 'Mode',
-					choices: [
-						{ id: 0, label: 'Queued' },
-						{ id: 1, label: 'Continuous' },
-					],
+					choices: PLAYBACK_MODE_CHOICES,
 					default: 0,
 				},
 			],
 			callback: (action) => {
-				const mode = action.options.mode
-				self.sendCommand(`/set/selected/playbackMode`, mode)
+				sendSetCommand(action.options, 'playbackMode', action.options.mode)
 			},
 		},
 		setLayout: {
 			name: 'Set Layout',
 			options: [
+				...setOptionsWithSelected,
 				{
 					id: 'layout',
 					type: 'dropdown',
@@ -321,8 +397,7 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 				},
 			],
 			callback: (action) => {
-				const layout = action.options.layout
-				self.sendCommand(`/set/selected/layout`, layout)
+				sendSetCommand(action.options, 'layout', action.options.layout)
 			},
 		},
 		//Global Actions

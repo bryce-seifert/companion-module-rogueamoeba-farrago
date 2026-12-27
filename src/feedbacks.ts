@@ -1,15 +1,20 @@
 import { combineRgb, type CompanionFeedbackDefinitions } from '@companion-module/base'
 import type FarragoInstance from './main.js'
-import { getSetOptions, isTargetSet, type SetTarget } from './sets.js'
+import { getSetOptions, getTargetSets, PLAYBACK_MODE_CHOICES, type SetTarget } from './sets.js'
 import { getTargetTiles, getTileOptions, type TileTarget } from './tiles.js'
 
 type NoOptions = Record<string, never>
 
 export type FeedbacksSchema = {
 	tilePlaying: { type: 'boolean'; options: TileTarget }
+	tileMuted: { type: 'boolean'; options: TileTarget }
+	tileSolo: { type: 'boolean'; options: TileTarget }
+	tileLoop: { type: 'boolean'; options: TileTarget }
+	tileFading: { type: 'boolean'; options: TileTarget }
 	tileColor: { type: 'advanced'; options: TileTarget }
 	playing: { type: 'boolean'; options: NoOptions }
 	setSelected: { type: 'boolean'; options: SetTarget }
+	playbackMode: { type: 'boolean'; options: SetTarget & { mode: number } }
 	mute: { type: 'boolean'; options: NoOptions }
 	volumeAB: { type: 'boolean'; options: { char: number } }
 }
@@ -47,6 +52,54 @@ export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinition
 				return getTargetTiles(self, feedback.options).some((tile) => tile.play)
 			},
 		},
+		tileMuted: {
+			type: 'boolean',
+			name: 'Tile Muted',
+			description: 'Change style if the selected tile is muted',
+			defaultStyle: {
+				bgcolor: ColorRed,
+			},
+			options: tileOptions,
+			callback: (feedback) => {
+				return getTargetTiles(self, feedback.options).some((tile) => tile.mute)
+			},
+		},
+		tileSolo: {
+			type: 'boolean',
+			name: 'Tile Solo',
+			description: 'Change style if the selected tile is soloed',
+			defaultStyle: {
+				bgcolor: ColorGreen,
+			},
+			options: tileOptions,
+			callback: (feedback) => {
+				return getTargetTiles(self, feedback.options).some((tile) => tile.solo)
+			},
+		},
+		tileLoop: {
+			type: 'boolean',
+			name: 'Tile Loop',
+			description: 'Change style if the selected tile is set to loop',
+			defaultStyle: {
+				bgcolor: ColorGreen,
+			},
+			options: tileOptions,
+			callback: (feedback) => {
+				return getTargetTiles(self, feedback.options).some((tile) => tile.loop)
+			},
+		},
+		tileFading: {
+			type: 'boolean',
+			name: 'Tile Fading Out',
+			description: 'Change style if the selected tile is fading out',
+			defaultStyle: {
+				bgcolor: ColorRed,
+			},
+			options: tileOptions,
+			callback: (feedback) => {
+				return getTargetTiles(self, feedback.options).some((tile) => tile.fadeOut)
+			},
+		},
 		tileColor: {
 			type: 'advanced',
 			name: 'Tile Color',
@@ -82,10 +135,30 @@ export function getFeedbacks(self: FarragoInstance): CompanionFeedbackDefinition
 			defaultStyle: {
 				bgcolor: ColorGreen,
 			},
-			options: getSetOptions(self),
+			options: getSetOptions(self, false),
 			callback: (feedback) => {
-				const selected = self.sets.find((set) => set.id === self.status.selectedSet)
-				return !!selected && isTargetSet(selected, feedback.options)
+				return getTargetSets(self, feedback.options).some((set) => set.id === self.status.selectedSet)
+			},
+		},
+		playbackMode: {
+			type: 'boolean',
+			name: 'List Playback Mode',
+			description: 'Change style if a set uses a playback mode',
+			defaultStyle: {
+				bgcolor: ColorGreen,
+			},
+			options: [
+				...getSetOptions(self, true),
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Mode',
+					choices: PLAYBACK_MODE_CHOICES,
+					default: 0,
+				},
+			],
+			callback: (feedback) => {
+				return getTargetSets(self, feedback.options).some((set) => set.playbackMode === feedback.options.mode)
 			},
 		},
 		mute: {

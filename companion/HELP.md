@@ -22,6 +22,6 @@ Tile actions and feedbacks can find their tile in three ways:
 - `Position` controls whichever tile is at that position in the set
 - `Name` controls every tile with that name, and can use variables. `Tile Playing` is active if any of them is playing
 
-Set actions and feedbacks can find their set by `Set`, `Position` or `Name` in the same way. Use a name which only one set has.
+Set actions and feedbacks can find their set by `Set`, `Position` or `Name` in the same way. Use a name which only one set has. `List Playback Mode` and `Set Layout` can also use the selected set. Farrago only changes the playback mode of sets which use the list layout.
 
 ![Farrago](images/farrago-ui.png?raw=true 'Farrago')

@@ -11,6 +11,12 @@ export type TileTarget = {
 	name: string
 }
 
+export type SelectTileTarget = Omit<TileTarget, 'tileBy'> & {
+	tileBy: TileTarget['tileBy'] | 'selectedSet'
+	/** Position in the selected set, eg `0/0` */
+	selectedSetPosition: string
+}
+
 const UUID_ADDRESS_PREFIX = '/tile/'
 
 /** Get the OSC address of the tile chosen in the options, or undefined if none is */
@@ -129,6 +135,29 @@ export function getTileOptions(
 			useVariables: true,
 			description: 'The name of the tile in Farrago. If several tiles have this name, it controls all of them',
 			isVisibleExpression: `$(options:tileBy) == 'name'`,
+		},
+	]
+}
+
+export function getSelectTileOptions(
+	self: FarragoInstance,
+): (
+	CompanionInputFieldDropdown<keyof SelectTileTarget, string> | CompanionInputFieldTextInput<keyof SelectTileTarget>
+)[] {
+	return [
+		...getTileOptions(self).map((option) =>
+			option.type === 'dropdown' && option.id === 'tileBy'
+				? { ...option, choices: [...option.choices, { id: 'selectedSet', label: 'Position in selected set' }] }
+				: option,
+		),
+		{
+			id: 'selectedSetPosition',
+			type: 'textinput',
+			label: 'Position in selected set',
+			default: '0/0',
+			useVariables: true,
+			description: 'The column and row of the tile, where 0/0 is the top left',
+			isVisibleExpression: `$(options:tileBy) == 'selectedSet'`,
 		},
 	]
 }
