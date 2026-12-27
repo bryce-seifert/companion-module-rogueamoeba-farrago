@@ -1,18 +1,22 @@
-import { combineRgb } from '@companion-module/base'
+import { combineRgb, type CompanionPresetDefinitions, type CompanionPresetSection } from '@companion-module/base'
+import type FarragoInstance from './main.js'
+import type { ModuleSchema } from './main.js'
+import { getTileVariablePrefix } from './state.js'
 
-export function getPresets() {
-	const ColorWhite = combineRgb(255, 255, 255)
-	const ColorBlack = combineRgb(0, 0, 0)
-	const ColorRed = combineRgb(200, 0, 0)
-	const ColorGreen = combineRgb(0, 200, 0)
+const ColorWhite = combineRgb(255, 255, 255)
+const ColorBlack = combineRgb(0, 0, 0)
+const ColorRed = combineRgb(200, 0, 0)
+const ColorGreen = combineRgb(0, 200, 0)
 
-	let presets = {
+export function getPresets(self: FarragoInstance): {
+	structure: CompanionPresetSection<ModuleSchema>[]
+	presets: CompanionPresetDefinitions<ModuleSchema>
+} {
+	const presets: CompanionPresetDefinitions<ModuleSchema> = {
 		//Transport Controls
 		previous: {
-			type: 'button',
-			category: 'Transport Controls',
+			type: 'simple',
 			name: 'Previous',
-			options: {},
 			style: {
 				text: '⏪\\nPrevious',
 				size: '14',
@@ -24,6 +28,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'previous',
+							options: {},
 						},
 					],
 					up: [],
@@ -32,10 +37,8 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		next: {
-			type: 'button',
-			category: 'Transport Controls',
+			type: 'simple',
 			name: 'Next',
-			options: {},
 			style: {
 				text: '⏩\\nNext',
 				size: '14',
@@ -47,6 +50,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'next',
+							options: {},
 						},
 					],
 					up: [],
@@ -55,13 +59,11 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		playPauseAll: {
-			type: 'button',
-			category: 'Transport Controls',
+			type: 'simple',
 			name: 'Pause All',
-			options: {},
 			style: {
 				text: '⏯️\\nPlay/Pause\\nAll',
-				size: '12',
+				size: 12,
 				color: ColorWhite,
 				bgcolor: ColorBlack,
 			},
@@ -70,6 +72,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'playPauseAll',
+							options: {},
 						},
 					],
 					up: [],
@@ -78,10 +81,8 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		playSelected: {
-			type: 'button',
-			category: 'Transport Controls',
+			type: 'simple',
 			name: 'Play Selected',
-			options: {},
 			style: {
 				text: '▶️\\nPlay',
 				size: '14',
@@ -93,6 +94,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'playSelected',
+							options: {},
 						},
 					],
 					up: [],
@@ -109,10 +111,8 @@ export function getPresets() {
 			],
 		},
 		stopAll: {
-			type: 'button',
-			category: 'Transport Controls',
+			type: 'simple',
 			name: 'Stop All',
-			options: {},
 			style: {
 				text: '⏹️\\nStop\\nAll',
 				size: '14',
@@ -124,6 +124,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'stopAll',
+							options: {},
 						},
 					],
 					up: [],
@@ -132,10 +133,8 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		fadeAll: {
-			type: 'button',
-			category: 'Transport Controls',
+			type: 'simple',
 			name: 'Fade All',
-			options: {},
 			style: {
 				text: '📐\\nFade\\nAll',
 				size: '14',
@@ -147,6 +146,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'fadeAll',
+							options: {},
 						},
 					],
 					up: [],
@@ -156,10 +156,8 @@ export function getPresets() {
 		},
 		//Master Controls
 		volumeDown: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Volume Down',
-			options: {},
 			style: {
 				text: '🔽\\nVolume',
 				size: '14',
@@ -171,6 +169,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'volumeDown',
+							options: {},
 						},
 					],
 					up: [],
@@ -179,10 +178,8 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		volumeUp: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Volume Up',
-			options: {},
 			style: {
 				text: '🔼\\nVolume',
 				size: '14',
@@ -194,6 +191,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'volumeUp',
+							options: {},
 						},
 					],
 					up: [],
@@ -202,10 +200,8 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		toggleAB: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Toggle A/B',
-			options: {},
 			style: {
 				text: '🅰️🅱️\\nToggle A/B',
 				size: '14',
@@ -217,6 +213,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'toggleAB',
+							options: {},
 						},
 					],
 					up: [],
@@ -225,10 +222,8 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		toggleABFeedback: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Toggle A/B Feedback',
-			options: {},
 			style: {
 				text: '🅰️\\nSet to A',
 				size: '14',
@@ -240,6 +235,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'toggleAB',
+							options: {},
 						},
 					],
 					up: [],
@@ -265,10 +261,8 @@ export function getPresets() {
 			],
 		},
 		mute: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Mute',
-			options: {},
 			style: {
 				text: '🔇\\nMute',
 				size: '14',
@@ -280,6 +274,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'mute',
+							options: {},
 						},
 					],
 					up: [],
@@ -296,10 +291,8 @@ export function getPresets() {
 			],
 		},
 		unmute: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Unmute',
-			options: {},
 			style: {
 				text: '🔈\\nUnmute',
 				size: '14',
@@ -311,6 +304,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'unmute',
+							options: {},
 						},
 					],
 					up: [],
@@ -328,10 +322,8 @@ export function getPresets() {
 			],
 		},
 		toggleMute: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Toggle Mute',
-			options: {},
 			style: {
 				text: 'Toggle Mute',
 				size: '14',
@@ -343,6 +335,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'toggleMute',
+							options: {},
 						},
 					],
 					up: [],
@@ -369,10 +362,8 @@ export function getPresets() {
 			],
 		},
 		masterVolume: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Master Volume',
-			options: {},
 			style: {
 				text: 'Volume:\\n$(farrago:volume)',
 				size: '14',
@@ -388,10 +379,8 @@ export function getPresets() {
 			feedbacks: [],
 		},
 		bringForward: {
-			type: 'button',
-			category: 'Master Controls',
+			type: 'simple',
 			name: 'Bring App Forward',
-			options: {},
 			style: {
 				text: 'Bring App Forward',
 				size: '14',
@@ -403,6 +392,7 @@ export function getPresets() {
 					down: [
 						{
 							actionId: 'bringForward',
+							options: {},
 						},
 					],
 					up: [],
@@ -412,25 +402,43 @@ export function getPresets() {
 		},
 	}
 
+	const structure: CompanionPresetSection<ModuleSchema>[] = [
+		{
+			id: 'transport',
+			name: 'Transport Controls',
+			definitions: ['previous', 'next', 'playPauseAll', 'playSelected', 'stopAll', 'fadeAll'],
+		},
+		{
+			id: 'master',
+			name: 'Master Controls',
+			definitions: [
+				'volumeDown',
+				'volumeUp',
+				'toggleAB',
+				'toggleABFeedback',
+				'mute',
+				'unmute',
+				'toggleMute',
+				'masterVolume',
+				'bringForward',
+			],
+		},
+	]
+
 	//Tile Presets
-	this.tiles.forEach((tile) => {
+	const tileSections = new Map<string, string[]>()
+	self.tiles.forEach((tile) => {
 		if (tile.label) {
-			let id = tile.id
-			let variableName = tile.id.replaceAll('/', '_').slice(1)
-			let setId = tile?.id?.split('/')[2]
+			const id = tile.id
+			const variableName = getTileVariablePrefix(id)
+			const setId = Number(id.split('/')[2])
+			const setName = self.sets.find((set) => set.id === setId)?.label ?? 'Unknown Set'
 
-			let setName = this.sets.find((set) => set.id == setId)
-			if (setName) {
-				setName = setName.label
-			} else {
-				setName = 'Unknown Set'
-			}
+			tileSections.set(setName, [...(tileSections.get(setName) ?? []), id])
 
-			presets[`${id}`] = {
-				type: 'button',
-				category: `Tiles - ${setName}`,
-				name: `${id}`,
-				options: {},
+			presets[id] = {
+				type: 'simple',
+				name: id,
 				style: {
 					text: `$(farrago:${variableName}_icon)\\n$(farrago:${variableName}_name)`,
 					size: '14',
@@ -442,9 +450,7 @@ export function getPresets() {
 						down: [
 							{
 								actionId: 'playTile',
-								options: {
-									tile: `${id}`,
-								},
+								options: { tile: id },
 							},
 						],
 						up: [],
@@ -453,15 +459,11 @@ export function getPresets() {
 				feedbacks: [
 					{
 						feedbackId: 'tileColor',
-						options: {
-							tile: `${id}`,
-						},
+						options: { tile: id },
 					},
 					{
 						feedbackId: 'tilePlaying',
-						options: {
-							tile: `${id}`,
-						},
+						options: { tile: id },
 						style: {
 							bgcolor: ColorRed,
 						},
@@ -470,20 +472,22 @@ export function getPresets() {
 			}
 		}
 	})
+	for (const [setName, definitions] of tileSections) {
+		structure.push({ id: `tiles_${setName}`, name: `Tiles - ${setName}`, definitions })
+	}
 
 	//Set Presets
-	this.sets.forEach((set) => {
+	const setPresetIds: string[] = []
+	self.sets.forEach((set) => {
 		if (set.label) {
-			let id = set.id
-			let variableName = `set_${set.id}`
+			const presetId = `set_${set.id}`
+			setPresetIds.push(presetId)
 
-			presets[`${variableName}`] = {
-				type: 'button',
-				category: 'Set Buttons',
-				name: `${variableName}`,
-				options: {},
+			presets[presetId] = {
+				type: 'simple',
+				name: presetId,
 				style: {
-					text: `$(farrago:${variableName}_name)`,
+					text: `$(farrago:${presetId}_name)`,
 					size: '14',
 					color: ColorWhite,
 					bgcolor: ColorBlack,
@@ -493,9 +497,7 @@ export function getPresets() {
 						down: [
 							{
 								actionId: 'setPosition',
-								options: {
-									set: id,
-								},
+								options: { set: set.id },
 							},
 						],
 						up: [],
@@ -504,9 +506,7 @@ export function getPresets() {
 				feedbacks: [
 					{
 						feedbackId: 'setSelected',
-						options: {
-							set: id,
-						},
+						options: { set: set.id },
 						style: {
 							bgcolor: ColorGreen,
 						},
@@ -515,6 +515,9 @@ export function getPresets() {
 			}
 		}
 	})
+	if (setPresetIds.length > 0) {
+		structure.push({ id: 'sets', name: 'Set Buttons', definitions: setPresetIds })
+	}
 
-	return presets
+	return { structure, presets }
 }

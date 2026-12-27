@@ -1,0 +1,87 @@
+# Changelog
+
+All notable changes to this module are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this module adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - Unreleased
+
+### Added
+
+- Action and feedback options can now use expressions
+
+### Changed
+
+- Requires Companion 5.1 or later
+- The input and output ports are now number fields. Existing connections are converted automatically
+- Rewritten in TypeScript, using version 2.2 of the Companion module API
+
+### Fixed
+
+- The module's link for reporting bugs
+
+## [1.4.0] - 2025-02-16
+
+### Added
+
+- Actions: List Playback Mode, Set Layout
+- The IP address now defaults to `127.0.0.1` on new connections
+
+### Changed
+
+- Presets use fixed text sizes and line breaks instead of automatic sizing
+- The module now uses the Node 22 runtime
+
+## [1.3.1] - 2024-08-26
+
+### Changed
+
+- Updated dependencies
+
+## [1.3.0] - 2024-03-25
+
+### Added
+
+- Actions: Select Tile in Current Set, Play Set, Custom Command
+
+## [1.2.0] - 2024-03-17
+
+### Added
+
+- Actions: Select Set, Reset List, Master Unmute, Master Mute Toggle
+- Feedbacks: Set Selected, Master Mute, Volume A/B Status
+- Variables for tile duration and remaining time, set names, master volume and master mute
+- Presets for transport controls, master volume, mute, A/B and selecting sets
+
+### Changed
+
+- Tile presets are grouped by set
+
+### Removed
+
+- The Stop All Icon preset
+
+### Fixed
+
+- The Toggle A/B action now switches between A and B, instead of always sending the same value
+
+## [1.1.0] - 2024-01-12
+
+### Added
+
+- Action: Play Selected
+- Feedback: Playing, active when any tile is playing
+
+## [1.0.0] - 2023-11-01
+
+### Added
+
+- Initial release, with tile, transport and master volume actions, tile playing and tile color feedbacks, tile name and icon variables, and presets
+
+[2.0.0]: https://github.com/bitfocus/companion-module-rogueamoeba-farrago/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/bitfocus/companion-module-rogueamoeba-farrago/compare/v1.3.1...v1.4.0
+[1.3.1]: https://github.com/bitfocus/companion-module-rogueamoeba-farrago/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/bitfocus/companion-module-rogueamoeba-farrago/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/bitfocus/companion-module-rogueamoeba-farrago/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/bitfocus/companion-module-rogueamoeba-farrago/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/bitfocus/companion-module-rogueamoeba-farrago/releases/tag/v1.0.0

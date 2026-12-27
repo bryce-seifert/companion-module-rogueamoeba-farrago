@@ -1,4 +1,6 @@
 {
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
 	"id": "rogueamoeba-farrago",
 	"name": "rogueamoeba-farrago",
 	"shortname": "farrago",
@@ -6,7 +8,7 @@
 	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-rogueamoeba-farrago.git",
-	"bugs": "https://github.com/bitfocus/companion-module-your-rogueamoeba-farrago/issues",
+	"bugs": "https://github.com/bitfocus/companion-module-rogueamoeba-farrago/issues",
 	"maintainers": [
 		{
 			"name": "Bryce Seifert",
@@ -14,10 +16,10 @@
 		}
 	],
 	"runtime": {
-		"type": "node22",
+		"type": "node26",
 		"api": "nodejs-ipc",
 		"apiVersion": "0.0.0",
-		"entrypoint": "../main.js"
+		"entrypoint": "../dist/main.js"
 	},
 	"legacyIds": [],
 	"manufacturer": "Rogue Amoeba",
