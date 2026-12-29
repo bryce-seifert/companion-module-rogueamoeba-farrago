@@ -1,6 +1,6 @@
 import type { CompanionActionDefinitions, CompanionInputFieldDropdown } from '@companion-module/base'
 import type FarragoInstance from './main.js'
-import { getSetAddress, getSetOptions, PLAYBACK_MODE_CHOICES, type SetTarget } from './sets.js'
+import { getSetAddress, getSetOptions, getTargetSets, PLAYBACK_MODE_CHOICES, type SetTarget } from './sets.js'
 import {
 	getSelectTileOptions,
 	getTargetTiles,
@@ -346,7 +346,14 @@ export function getActions(self: FarragoInstance): CompanionActionDefinitions<Ac
 			name: 'Play Set',
 			options: setOptions,
 			callback: (action) => {
-				sendSetCommand(action.options, 'tile/0/0/play', 1)
+				// Farrago only finds a tile by its cell when the set is given by position
+				const position =
+					action.options.setBy === 'position' ? action.options.position : getTargetSets(self, action.options).at(0)?.id
+				if (position === undefined || position === '') {
+					self.log('warn', 'Play Set: the set was not found in Farrago')
+					return
+				}
+				self.sendCommand(`/set/${position}/tile/0/0/play`, 1)
 			},
 		},
 		resetSet: {
